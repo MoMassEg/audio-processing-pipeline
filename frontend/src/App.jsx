@@ -11,6 +11,7 @@ import {
   searchSegments,
   summarizeTranscription,
   uploadAudio,
+  deleteTranscription,
   updateSpeaker,
   deleteSpeaker,
 } from "./api/client";
@@ -301,12 +302,15 @@ const App = () => {
     setErrorText("");
     try {
       await deleteTranscription(transcriptionId);
-      await loadCatalog();
+      // Optimistically remove from local list so UI updates immediately
+      setTranscriptions((prev) => prev.filter((t) => t.id !== transcriptionId));
       if (activeTranscriptionId === transcriptionId) {
         setActiveResult(null);
         setSummaryText("");
         setKeywordBundle({ keywords: [], entities: [], topics: [] });
       }
+      // Refresh catalog to ensure state matches backend
+      await loadCatalog();
     } catch (error) {
       setErrorText(error?.response?.data?.detail || error.message || "Failed to delete transcription.");
     }

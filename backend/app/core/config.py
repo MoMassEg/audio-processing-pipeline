@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     enable_groq_asr_fallback: bool = True
     groq_correction_batch_size: int = 24
     segment_correction_max_segments: int = 24
-    enable_full_text_refine: bool = True
+    enable_full_text_refine: bool = False
     groq_refine_chunk_chars: int = 18000
     groq_asr_chunk_seconds: int = 300
     async_jobs_workers: int = 1

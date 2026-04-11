@@ -46,33 +46,38 @@ class GroqService:
         for part in parts:
             if output_lang == "ar":
                 system = (
-                    "أنت محرر تفريغ صوتي عربي. نظّم النص ليكون واضحا ومقروءا، "
-                    "وصحح أخطاء التفريغ الإملائية قدر الإمكان دون تغيير المعنى."
+                    "أنت محرر تفريغ صوتي عربي دقيق. صحح فقط أخطاء الكلمات الواضحة وعلامات الترقيم "
+                    "مع الحفاظ على ترتيب الكلمات والمعنى كما هو."
                 )
                 user = (
-                    "أعد كتابة النص التالي بشكل عربي منظم وواضح:\n"
-                    "- لا تضف معلومات من خارج النص.\n"
-                    "- احذف التكرار الواضح الناتج عن التفريغ الآلي.\n"
-                    "- حسّن علامات الترقيم.\n"
-                    "- قسم النص إلى فقرات قصيرة.\n"
+                    "عدّل النص التالي بأقل قدر ممكن:\n"
+                    "- لا تضف أي جملة جديدة.\n"
+                    "- لا تعد الصياغة.\n"
+                    "- لا تشرح أو توسع المعنى.\n"
+                    "- غيّر فقط الكلمة الخاطئة إذا كان الخطأ واضحا.\n"
+                    "- يمكنك تحسين علامات الترقيم فقط.\n"
                     "- أعد النص العربي فقط.\n\n"
                     f"النص:\n{part}"
                 )
             else:
                 system = (
-                    "You are a transcript cleanup editor. Make text clear and readable while preserving meaning."
+                    "You are a strict transcript editor. Fix only clear word mistakes and punctuation while "
+                    "preserving the original wording and meaning."
                 )
                 user = (
-                    "Rewrite the following transcript chunk clearly and coherently.\n"
-                    "- Do not add facts.\n"
-                    "- Remove obvious ASR duplicate noise.\n"
-                    "- Improve punctuation and paragraphing.\n"
+                    "Make only minimal edits to the following transcript chunk.\n"
+                    "- Do not add new sentences.\n"
+                    "- Do not paraphrase.\n"
+                    "- Do not explain or expand the meaning.\n"
+                    "- Change only clearly wrong words.\n"
+                    "- You may improve punctuation only.\n"
                     "- Return cleaned text only.\n\n"
                     f"Text:\n{part}"
                 )
 
             response = self._chat(system=system, user=user, temperature=0.1, max_tokens=2200)
             cleaned = self._normalize_readable_text(response or part)
+            cleaned = self._coerce_minimal_edit(part, cleaned, readable=True)
             if output_lang == "ar" and not self._has_arabic(cleaned):
                 cleaned = part
             refined_parts.append(cleaned)
@@ -95,15 +100,25 @@ class GroqService:
             return normalized
 
         system = (
-            "You are an Arabic transcription editor. Correct ASR mistakes while keeping original meaning, "
-            "and add punctuation. Return only corrected text."
+            "You are an Arabic ASR correction editor. Fix only clear word mistakes and punctuation. "
+            "Do not paraphrase, explain, expand, or add extra sentences. Keep the original wording and "
+            "word order as much as possible. Return only the minimally corrected Arabic text."
         )
         if with_diacritics:
             system += " Add diacritics only when they remove ambiguity."
 
-        prompt = f"Raw text:\n{text}\n\nReturn only the corrected Arabic text."
-        response = self._chat(system=system, user=prompt, temperature=0.1, max_tokens=1024)
-        corrected = self._normalize_spacing(response or text)
+        prompt = (
+            "Raw text:\n"
+            f"{text}\n\n"
+            "Rules:\n"
+            "- Do not add any explanatory text.\n"
+            "- Do not add new sentences.\n"
+            "- Only replace clearly mistaken words.\n"
+            "- You may add punctuation.\n\n"
+            "Return only the corrected Arabic text."
+        )
+        response = self._chat(system=system, user=prompt, temperature=0.0, max_tokens=1024)
+        corrected = self._coerce_minimal_edit(text, response or text)
         self._correction_cache[text] = corrected
         return corrected
 
@@ -327,25 +342,35 @@ class GroqService:
             return [self._normalize_spacing(t) for t in texts]
 
         system = (
-            "You are an Arabic transcription editor. Correct ASR mistakes while keeping original meaning and "
-            "add punctuation. Return JSON only as an array of corrected strings in the same order."
+            "You are an Arabic ASR correction editor. Fix only clear word mistakes and punctuation. "
+            "Do not paraphrase, explain, expand, or add extra sentences. Return JSON only as an array "
+            "of minimally corrected strings in the same order."
         )
         if with_diacritics:
             system += " Add diacritics only when they remove ambiguity."
 
         numbered_payload = [{"id": i, "text": (text or "")} for i, text in enumerate(texts)]
         user = (
-            "Correct each item and return JSON array only.\n"
+            "Correct each item with minimal edits and return JSON array only.\n"
+            "Rules:\n"
+            "- Do not add explanatory text.\n"
+            "- Do not add new sentences.\n"
+            "- Only replace clearly mistaken words.\n"
+            "- You may add punctuation.\n"
             f"Input: {json.dumps(numbered_payload, ensure_ascii=False)}\n"
             "Output format example: [\"corrected text 1\", \"corrected text 2\"]"
         )
 
-        response = self._chat(system=system, user=user, temperature=0.05, max_tokens=2200)
+        response = self._chat(system=system, user=user, temperature=0.0, max_tokens=2200)
         parsed = self._parse_json_array(response)
         if parsed is None:
             return [self._normalize_spacing(t) for t in texts]
 
-        return [str(item) for item in parsed]
+        outputs: List[str] = []
+        for idx, item in enumerate(parsed):
+            source = texts[idx] if idx < len(texts) else ""
+            outputs.append(self._coerce_minimal_edit(source, str(item)))
+        return outputs
 
     def _chat(self, system: str, user: str, temperature: float, max_tokens: int) -> str:
         if self.client is None:
@@ -735,6 +760,35 @@ class GroqService:
     @staticmethod
     def _normalize_spacing(text: str) -> str:
         return re.sub(r"\s+", " ", text).strip()
+
+    def _coerce_minimal_edit(self, source: str, candidate: str, readable: bool = False) -> str:
+        source_norm = self._normalize_readable_text(source) if readable else self._normalize_spacing(source)
+        candidate_norm = self._normalize_readable_text(candidate) if readable else self._normalize_spacing(candidate)
+
+        if not candidate_norm:
+            return source_norm
+        if self._has_arabic(source_norm) and not self._has_arabic(candidate_norm):
+            return source_norm
+
+        source_tokens = self._lexical_tokens(source_norm)
+        candidate_tokens = self._lexical_tokens(candidate_norm)
+        if not source_tokens or not candidate_tokens:
+            return candidate_norm
+
+        # Reject outputs that look like a rewrite/expansion instead of a minimal correction.
+        extra_word_budget = max(2, len(source_tokens) // 5)
+        if len(candidate_tokens) > len(source_tokens) + extra_word_budget:
+            return source_norm
+
+        extra_tokens = Counter(candidate_tokens) - Counter(source_tokens)
+        if sum(extra_tokens.values()) > extra_word_budget:
+            return source_norm
+
+        return candidate_norm
+
+    @staticmethod
+    def _lexical_tokens(text: str) -> List[str]:
+        return re.findall(r"[\w\u0600-\u06FF']+", (text or "").lower())
 
     @staticmethod
     def _intelligent_truncate(text: str, max_chars: int) -> str:

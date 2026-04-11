@@ -21,7 +21,7 @@ Fullstack app with:
 - ASR module wrapper for `ASR.pt`
 - Speaker diarization + Big Five personality inference
 - Emotion detection with CNN+BiLSTM+attention architecture
-- Groq post-processing (Arabic correction + punctuation + optional diacritics behavior)
+- Groq post-processing (minimal Arabic correction + punctuation without paraphrasing)
 - ChromaDB-backed vector indexing/search (with in-memory fallback)
 - Search by text/speaker/emotion + semantic similarity
 - Summarization module
@@ -59,6 +59,7 @@ ENABLE_GLOBAL_KEYWORDS=true
 ENABLE_SEGMENT_KEYWORDS=false
 ENABLE_GROQ_ASR_FALLBACK=true
 GROQ_CORRECTION_BATCH_SIZE=24
+ENABLE_FULL_TEXT_REFINE=false
 GROQ_ASR_CHUNK_SECONDS=300
 ASYNC_JOBS_WORKERS=1
 ASYNC_JOBS_DEFAULT=true
