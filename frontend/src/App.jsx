@@ -21,9 +21,17 @@ import SearchPanel from "./components/SearchPanel";
 import SpeakerPanel from "./components/SpeakerPanel";
 import SummaryPanel from "./components/SummaryPanel";
 import TranscriptionPanel from "./components/TranscriptionPanel";
+import ThemeToggle from "./components/ThemeToggle";
 
 const App = () => {
   const [processing, setProcessing] = useState(false);
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem("theme") || "dark";
+    } catch (e) {
+      return "dark";
+    }
+  });
   const [searchLoading, setSearchLoading] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [keywordsLoading, setKeywordsLoading] = useState(false);
@@ -48,6 +56,15 @@ const App = () => {
   const [speakerAudioPlayer] = useState(() => new Audio());
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  useEffect(() => {
+    try {
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("theme", theme);
+    } catch (e) {
+      // ignore
+    }
+  }, [theme]);
 
   const pollJobUntilDone = async (jobId) => {
     if (!jobId) {
@@ -345,6 +362,9 @@ const App = () => {
             <span>Segments</span>
             <strong>{segmentCount}</strong>
           </div>
+        </div>
+        <div className="hero-controls">
+          <ThemeToggle theme={theme} setTheme={setTheme} />
         </div>
       </header>
 
