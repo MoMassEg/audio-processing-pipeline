@@ -13,7 +13,7 @@ const formatDisplayText = (value) => {
     .trim();
 };
 
-const TranscriptionPanel = ({ result, processing = false, livePreviewText = "" }) => {
+const TranscriptionPanel = ({ result, processing = false, livePreviewText = "", onDelete }) => {
   const [visibleCount, setVisibleCount] = useState(0);
 
   useEffect(() => {
@@ -64,8 +64,27 @@ const TranscriptionPanel = ({ result, processing = false, livePreviewText = "" }
   return (
     <section className="panel transcription-panel">
       <header className="panel-header">
-        <h2>Real-Time Transcription View</h2>
-        <p>ID: {result.id}</p>
+        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+          <div>
+            <h2>Real-Time Transcription View</h2>
+            <p>ID: {result.id}</p>
+          </div>
+          {onDelete ? (
+            <div>
+              <button
+                className="btn btn-danger delete-btn"
+                onClick={() => {
+                  if (window.confirm("Delete this transcription? This cannot be undone.")) {
+                    onDelete(result.id);
+                  }
+                }}
+                type="button"
+              >
+                Delete
+              </button>
+            </div>
+          ) : null}
+        </div>
       </header>
 
       <PlaybackSync result={result} />

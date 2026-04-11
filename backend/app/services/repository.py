@@ -36,6 +36,14 @@ class TranscriptionRepository:
         items.sort(key=lambda item: item.get("created_at", ""), reverse=True)
         return items
 
+    def delete(self, transcription_id: str) -> None:
+        db = self._load_db()
+        items = db.get("items", {})
+        if transcription_id in items:
+            del items[transcription_id]
+            db["items"] = items
+            self._save_db(db)
+
     def search(
         self,
         text: str | None = None,

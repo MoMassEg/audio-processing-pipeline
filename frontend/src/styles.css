@@ -264,6 +264,29 @@ body {
   color: #ffffff;
 }
 
+.delete-btn {
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  background: linear-gradient(90deg, #d24b57, #c83e4d);
+  box-shadow: 0 6px 18px rgba(200, 62, 77, 0.14);
+}
+
+.segment-card:hover {
+  transform: translateY(-4px);
+  transition: transform 180ms ease;
+}
+
+.library-item:hover {
+  transform: translateY(-3px);
+  transition: transform 180ms ease;
+}
+
+.search-hit:hover {
+  transform: translateY(-3px);
+  transition: transform 180ms ease;
+}
+
 .error-text {
   color: #972739;
   margin-top: 8px;

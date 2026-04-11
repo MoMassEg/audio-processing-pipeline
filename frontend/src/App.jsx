@@ -11,6 +11,8 @@ import {
   searchSegments,
   summarizeTranscription,
   uploadAudio,
+  updateSpeaker,
+  deleteSpeaker,
 } from "./api/client";
 import AudioInputPanel from "./components/AudioInputPanel";
 import EmotionTimeline from "./components/EmotionTimeline";
@@ -114,7 +116,7 @@ const App = () => {
     try {
       const response = await uploadAudio(file, sourceType, {
         asyncMode: true,
-        fastMode: true,
+        fastMode: false,
         timeoutMs: 0,
       });
       if (response?.result) {
@@ -277,6 +279,44 @@ const App = () => {
     }
   };
 
+  const handleDeleteTranscription = async (transcriptionId) => {
+    if (!transcriptionId) return;
+    setErrorText("");
+    try {
+      await deleteTranscription(transcriptionId);
+      await loadCatalog();
+      if (activeTranscriptionId === transcriptionId) {
+        setActiveResult(null);
+        setSummaryText("");
+        setKeywordBundle({ keywords: [], entities: [], topics: [] });
+      }
+    } catch (error) {
+      setErrorText(error?.response?.data?.detail || error.message || "Failed to delete transcription.");
+    }
+  };
+
+  const handleDeleteSpeaker = async (speakerId) => {
+    if (!speakerId) return;
+    setErrorText("");
+    try {
+      await deleteSpeaker(speakerId);
+      await loadCatalog();
+    } catch (error) {
+      setErrorText(error?.response?.data?.detail || error.message || "Failed to delete speaker.");
+    }
+  };
+
+  const handleUpdateSpeaker = async (speakerId, payload) => {
+    if (!speakerId) return;
+    setErrorText("");
+    try {
+      await updateSpeaker(speakerId, payload);
+      await loadCatalog();
+    } catch (error) {
+      setErrorText(error?.response?.data?.detail || error.message || "Failed to update speaker.");
+    }
+  };
+
   const segmentCount = useMemo(() => activeResult?.segments?.length || 0, [activeResult]);
   const livePreviewText =
     jobStatus?.partial_corrected_text || jobStatus?.partial_raw_text || "";
@@ -347,6 +387,7 @@ const App = () => {
             result={activeResult}
             processing={processing}
             livePreviewText={livePreviewText}
+            onDelete={handleDeleteTranscription}
           />
           <EmotionTimeline segments={activeResult?.segments || []} />
           <SummaryPanel
@@ -399,6 +440,8 @@ const App = () => {
             canPlay={Boolean(activeTranscriptionId)}
             loadingSpeakerId={speakerAudioLoadingId}
             onPlaySpeaker={playSpeakerAudio}
+            onDeleteSpeaker={handleDeleteSpeaker}
+            onUpdateSpeaker={handleUpdateSpeaker}
           />
         </aside>
       </main>

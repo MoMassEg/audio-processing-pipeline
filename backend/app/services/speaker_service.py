@@ -364,6 +364,35 @@ class SpeakerDatabase:
 
         self._save(data)
 
+    def delete_profile(self, speaker_id: str) -> None:
+        data = self._load()
+        if speaker_id not in data:
+            raise KeyError(f"Speaker '{speaker_id}' not found")
+        del data[speaker_id]
+        self._save(data)
+
+    def update_profile(self, speaker_id: str, metadata: Dict[str, str] | None = None, big5: Dict[str, float] | None = None, embedding: list | np.ndarray | None = None) -> Dict[str, Any]:
+        now = datetime.now(timezone.utc).isoformat()
+        data = self._load()
+        existing = data.get(speaker_id)
+        if existing is None:
+            raise KeyError(f"Speaker '{speaker_id}' not found")
+
+        if metadata:
+            existing["metadata"] = {**existing.get("metadata", {}), **metadata}
+        if big5:
+            existing["big5"] = {key: float(big5.get(key, existing.get("big5", {}).get(key, 0.0))) for key in ["openness", "conscientiousness", "extraversion", "agreeableness", "neuroticism"]}
+        if embedding is not None:
+            if isinstance(embedding, np.ndarray):
+                existing["embedding"] = embedding.tolist()
+            else:
+                existing["embedding"] = list(embedding)
+
+        existing["updated_at"] = now
+        data[speaker_id] = existing
+        self._save(data)
+        return existing
+
 
 class SpeakerService:
     big5_keys = ["openness", "conscientiousness", "extraversion", "agreeableness", "neuroticism"]

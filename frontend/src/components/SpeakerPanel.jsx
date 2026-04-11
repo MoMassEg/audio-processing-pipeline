@@ -6,7 +6,7 @@ const BIG5_LABELS = [
   ["neuroticism", "Neuroticism"],
 ];
 
-const SpeakerPanel = ({ speakers, canPlay, onPlaySpeaker, loadingSpeakerId }) => {
+const SpeakerPanel = ({ speakers, canPlay, onPlaySpeaker, loadingSpeakerId, onDeleteSpeaker, onUpdateSpeaker }) => {
   return (
     <section className="panel speaker-panel">
       <header className="panel-header">
@@ -21,7 +21,12 @@ const SpeakerPanel = ({ speakers, canPlay, onPlaySpeaker, loadingSpeakerId }) =>
           speakers.map((speaker) => (
             <article className="speaker-card" key={speaker.speaker_id}>
               <div className="speaker-title-row">
-                <h3>{speaker.speaker_id}</h3>
+                <div>
+                  <h3>{speaker.metadata?.display_name || speaker.metadata?.name || speaker.speaker_id}</h3>
+                  {speaker.metadata?.display_name || speaker.metadata?.name ? (
+                    <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>{speaker.speaker_id}</div>
+                  ) : null}
+                </div>
                 <span>{speaker.sample_count} samples</span>
               </div>
 
@@ -33,6 +38,33 @@ const SpeakerPanel = ({ speakers, canPlay, onPlaySpeaker, loadingSpeakerId }) =>
               >
                 {loadingSpeakerId === speaker.speaker_id ? "Preparing..." : "Play Speaker Audio"}
               </button>
+
+              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    const current = speaker.metadata?.display_name || speaker.metadata?.name || "";
+                    const newName = window.prompt("Display name for speaker:", current);
+                    if (newName !== null) {
+                      onUpdateSpeaker?.(speaker.speaker_id, { metadata: { display_name: newName } });
+                    }
+                  }}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={() => {
+                    if (window.confirm("Delete this speaker profile?")) {
+                      onDeleteSpeaker?.(speaker.speaker_id);
+                    }
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
 
               <div className="big5-list">
                 {BIG5_LABELS.map(([key, label]) => {

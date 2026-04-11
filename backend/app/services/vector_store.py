@@ -147,3 +147,53 @@ class VectorStoreService:
         if value is None:
             return default
         return value.strip().lower() in {"1", "true", "yes", "on"}
+
+    def delete_transcription(self, transcription_id: str) -> None:
+        # Compute ids to remove from vector index
+        try:
+            keys = [k for k in list(self._memory_index.keys()) if k.startswith(f"{transcription_id}_")]
+        except Exception:
+            keys = []
+
+        # Remove from in-memory index
+        try:
+            for k in keys:
+                self._memory_index.pop(k, None)
+        except Exception:
+            logger.exception("Failed to prune in-memory index for %s", transcription_id)
+
+        # Remove from persistent collection if available
+        if self.collection is not None:
+            try:
+                if keys:
+                    try:
+                        self.collection.delete(ids=keys)
+                        return
+                    except Exception:
+                        # Fallback to metadata-based deletion
+                        try:
+                            self.collection.delete(where={"transcription_id": transcription_id})
+                            return
+                        except Exception:
+                            logger.warning("Chroma delete failed for transcription %s", transcription_id)
+            except Exception:
+                logger.exception("Failed to delete transcription vectors for %s", transcription_id)
+
+                def delete_by_speaker(self, speaker_id: str) -> None:
+                    # Remove from in-memory index
+                    try:
+                        keys = [k for k, v in list(self._memory_index.items()) if v.get("metadata", {}).get("speaker_id") == speaker_id]
+                        for k in keys:
+                            self._memory_index.pop(k, None)
+                    except Exception:
+                        logger.exception("Failed to prune in-memory index for speaker %s", speaker_id)
+
+                    # Remove from persistent collection if available
+                    if self.collection is not None:
+                        try:
+                            try:
+                                self.collection.delete(where={"speaker_id": speaker_id})
+                            except Exception:
+                                logger.warning("Chroma delete by speaker failed for %s", speaker_id)
+                        except Exception:
+                            logger.exception("Failed to delete speaker vectors for %s", speaker_id)

@@ -41,6 +41,11 @@ export const listTranscriptions = async () => {
   return data;
 };
 
+export const deleteTranscription = async (transcriptionId) => {
+  const { data } = await client.delete(`/transcription/${transcriptionId}`);
+  return data;
+};
+
 export const searchSegments = async (params) => {
   const { data } = await client.get("/search", { params });
   return data;
@@ -58,6 +63,16 @@ export const getSpeaker = async (id) => {
 
 export const getSpeakerAudioClip = async (transcriptionId, speakerId) => {
   const { data } = await client.get(`/speaker-audio/${transcriptionId}/${speakerId}`);
+  return data;
+};
+
+export const updateSpeaker = async (speakerId, payload) => {
+  const { data } = await client.patch(`/speaker/${speakerId}`, payload);
+  return data;
+};
+
+export const deleteSpeaker = async (speakerId) => {
+  const { data } = await client.delete(`/speaker/${speakerId}`);
   return data;
 };
 

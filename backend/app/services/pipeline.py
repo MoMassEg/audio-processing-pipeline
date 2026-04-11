@@ -442,6 +442,75 @@ class AudioPipelineService:
         self.repository.upsert(record)
         return bundle
 
+    def delete_transcription(self, transcription_id: str) -> None:
+        record = self.repository.get(transcription_id)
+        if record is None:
+            raise KeyError(f"Transcription '{transcription_id}' not found")
+
+        # Remove vectors from vector store
+        try:
+            self.vector_store.delete_transcription(transcription_id)
+        except Exception as exc:
+            logger.exception("Vector store deletion failed for %s: %s", transcription_id, exc)
+
+        # Remove stored audio file
+        try:
+            audio_file = record.get("audio_file", "")
+            if audio_file:
+                source_audio_path = self.settings.upload_dir / audio_file
+                if source_audio_path.exists():
+                    source_audio_path.unlink()
+        except Exception as exc:
+            logger.warning("Failed to delete audio file for %s: %s", transcription_id, exc)
+
+        # Remove any speaker clip files
+        try:
+            for path in self.settings.speaker_clips_dir.glob(f"{transcription_id}_*"):
+                try:
+                    path.unlink()
+                except Exception:
+                    pass
+        except Exception as exc:
+            logger.warning("Failed to prune speaker clips for %s: %s", transcription_id, exc)
+
+        # Remove record from repository
+        self.repository.delete(transcription_id)
+
+    def delete_speaker(self, speaker_id: str) -> None:
+        profile = self.speaker.get_speaker(speaker_id)
+        if profile is None:
+            raise KeyError(f"Speaker '{speaker_id}' not found")
+
+        try:
+            self.speaker.database.delete_profile(speaker_id)
+        except Exception as exc:
+            logger.exception("Failed to delete speaker profile %s: %s", speaker_id, exc)
+
+        try:
+            self.vector_store.delete_by_speaker(speaker_id)
+        except Exception as exc:
+            logger.exception("Vector store delete by speaker failed for %s: %s", speaker_id, exc)
+
+        try:
+            for path in self.settings.speaker_clips_dir.glob(f"*_{speaker_id}.wav"):
+                try:
+                    path.unlink()
+                except Exception:
+                    pass
+        except Exception as exc:
+            logger.warning("Failed to prune speaker clips for %s: %s", speaker_id, exc)
+
+    def update_speaker(self, speaker_id: str, metadata: Dict[str, str] | None = None, big5: Dict[str, float] | None = None) -> Dict[str, Any]:
+        profile = self.speaker.get_speaker(speaker_id)
+        if profile is None:
+            raise KeyError(f"Speaker '{speaker_id}' not found")
+        try:
+            updated = self.speaker.database.update_profile(speaker_id, metadata=metadata, big5=big5)
+        except Exception as exc:
+            logger.exception("Failed to update speaker %s: %s", speaker_id, exc)
+            raise
+        return updated
+
     def _rebuild_vector_index(self) -> None:
         for record in self.repository.list():
             self.vector_store.upsert_segments(record["id"], record.get("segments", []))

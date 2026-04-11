@@ -12,6 +12,7 @@ from ..models.schemas import (
     SearchResponse,
     SpeakerAudioResponse,
     SpeakerProfile,
+    SpeakerUpdateRequest,
     SummaryRequest,
     SummaryResponse,
     TranscriptionResult,
@@ -156,6 +157,36 @@ def get_speaker(speaker_id: str, pipeline: AudioPipelineService = Depends(get_pi
     return SpeakerProfile(**profile)
 
 
+@router.patch("/speaker/{speaker_id}", response_model=SpeakerProfile)
+def update_speaker(
+    speaker_id: str,
+    payload: SpeakerUpdateRequest,
+    pipeline: AudioPipelineService = Depends(get_pipeline),
+) -> SpeakerProfile:
+    try:
+        big5 = payload.big5.dict() if payload.big5 is not None else None
+        updated = pipeline.update_speaker(speaker_id, metadata=payload.metadata, big5=big5)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return SpeakerProfile(**updated)
+
+
+@router.delete("/speaker/{speaker_id}")
+def delete_speaker(
+    speaker_id: str,
+    pipeline: AudioPipelineService = Depends(get_pipeline),
+) -> dict:
+    try:
+        pipeline.delete_speaker(speaker_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Failed to delete speaker %s", speaker_id)
+        raise HTTPException(status_code=500, detail=f"Failed to delete speaker: {exc}") from exc
+
+    return {"deleted": speaker_id}
+
+
 @router.get("/speaker-audio/{transcription_id}/{speaker_id}", response_model=SpeakerAudioResponse)
 def get_speaker_audio(
     transcription_id: str,
@@ -208,3 +239,19 @@ def keywords(
         entities=info.get("entities", []),
         topics=info.get("topics", []),
     )
+
+
+@router.delete("/transcription/{transcription_id}")
+def delete_transcription(
+    transcription_id: str,
+    pipeline: AudioPipelineService = Depends(get_pipeline),
+) -> dict:
+    try:
+        pipeline.delete_transcription(transcription_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Failed to delete transcription %s", transcription_id)
+        raise HTTPException(status_code=500, detail=f"Failed to delete transcription: {exc}") from exc
+
+    return {"deleted": transcription_id}
